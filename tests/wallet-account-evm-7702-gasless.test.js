@@ -591,6 +591,25 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
 
+      test('should approve the paymaster the fee with its 20% tolerance when no max fee is configured', async () => {
+        createPaymasterUserOperationMock.mockResolvedValue({
+          userOperation: { ...DUMMY_SPONSORED_OP },
+          tokenQuote: { tokenCost: 500_000n }
+        })
+
+        const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", PAYMASTER_TOKEN_CONFIG)
+
+        await pmAccount.signTransaction({ to: ACCOUNT.address, value: 1, data: '0x' })
+
+        expect(createPaymasterUserOperationMock).toHaveBeenCalledWith(
+          expect.any(Object),
+          expect.any(Object),
+          PAYMASTER_TOKEN_CONFIG.bundlerUrl,
+          { token: USDT_MAINNET_ADDRESS },
+          { approveAmountPercentageMultiplier: 20 }
+        )
+      })
+
       test('should include EIP-7702 authorization when estimating a capped fee for an undeployed EOA', async () => {
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
@@ -764,7 +783,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
     })
 
     describe('quoteSendTransaction', () => {
-      const QUOTED_TOKEN_FEE = 500_000n
+      const DUMMY_TOKEN_COST = 500_000n
       const TX = { to: ACCOUNT.address, value: 1, data: '0x' }
 
       const createOwner = () => new actualWalletEvm.WalletAccountEvm(SEED_PHRASE, "0'/0/0", { provider: EIP1193_PROVIDER })
@@ -784,7 +803,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
       beforeEach(() => {
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
       })
 
@@ -795,7 +814,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
 
         const { fee } = await pmAccount.quoteSendTransaction(TX)
 
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createUserOperationMock).toHaveBeenCalledTimes(1)
         expect(createUserOperationMock.mock.calls[0][3].eip7702Auth).toEqual({
           chainId: 1n,
@@ -817,7 +836,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
           amount: 100n
         })
 
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createUserOperationMock).toHaveBeenCalledTimes(1)
         expect(createUserOperationMock.mock.calls[0][3].eip7702Auth).toEqual({
           chainId: 1n,
@@ -911,23 +930,24 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
       })
   
       test('should return the fee in paymaster token base units for non-sponsored transactions', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
+        const DUMMY_TOKEN_COST = 500_000n
   
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
   
         const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", PAYMASTER_TOKEN_CONFIG)
   
         const { fee } = await pmAccount.quoteSendTransaction({ to: ACCOUNT.address, value: 1, data: '0x' })
   
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledWith(
           expect.any(Object),
           expect.any(Object),
           SPONSORED_CONFIG.bundlerUrl,
-          { token: USDT_MAINNET_ADDRESS }
+          { token: USDT_MAINNET_ADDRESS },
+          { approveAmountPercentageMultiplier: 20 }
         )
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
@@ -964,6 +984,13 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
           { ...DUMMY_SPONSORED_OP, signature: EXPECTED_USER_OP_SIGNATURE },
           actualAk.ENTRYPOINT_V8
         )
+        expect(createPaymasterUserOperationMock).toHaveBeenCalledWith(
+          expect.any(Object),
+          expect.any(Object),
+          SPONSORED_CONFIG.bundlerUrl,
+          {},
+          undefined
+        )
       })
   
       test('should re-validate the merged config when a per-call override is provided', async () => {
@@ -974,11 +1001,11 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
       })
   
       test('should successfully send a non-sponsored transaction with no prior quote', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
+        const DUMMY_TOKEN_COST = 500_000n
   
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
   
         const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", PAYMASTER_TOKEN_CONFIG)
@@ -986,7 +1013,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         const { hash, fee } = await pmAccount.sendTransaction({ to: ACCOUNT.address, value: 1, data: '0x' })
   
         expect(hash).toBe(DUMMY_USER_OP_HASH)
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(sendUserOperationMock).toHaveBeenCalledWith(
           { ...DUMMY_SPONSORED_OP, signature: EXPECTED_USER_OP_SIGNATURE },
           actualAk.ENTRYPOINT_V8
@@ -1011,28 +1038,74 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         expect(sendUserOperationMock).not.toHaveBeenCalled()
       })
 
-      test('should allow a fee exactly equal to the transaction max fee configuration', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
-
+      test('should throw if the fee with its 20% tolerance exceeds the transaction max fee configuration', async () => {
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: 500_000n }
         })
 
         const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", {
           ...PAYMASTER_TOKEN_CONFIG,
-          transactionMaxFee: QUOTED_TOKEN_FEE
+          transactionMaxFee: 599_999n
+        })
+
+        await expect(pmAccount.sendTransaction({ to: ACCOUNT.address, value: 1, data: '0x' }))
+          .rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+
+        expect(sendUserOperationMock).not.toHaveBeenCalled()
+      })
+
+      test('should round the fee with its 20% tolerance down, as the paymaster approval does', async () => {
+        createPaymasterUserOperationMock.mockResolvedValue({
+          userOperation: { ...DUMMY_SPONSORED_OP },
+          tokenQuote: { tokenCost: 500_004n }
+        })
+
+        const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", PAYMASTER_TOKEN_CONFIG)
+
+        const { fee } = await pmAccount.sendTransaction({ to: ACCOUNT.address, value: 1, data: '0x' })
+
+        expect(fee).toBe(600_004n)
+      })
+
+      test('should not send when the paymaster raises the token cost above the approved fee', async () => {
+        const approvalError = new actualAk.AbstractionKitError(
+          'PAYMASTER_ERROR',
+          'the token paymaster approval (600000) is below the token cost of the finished UserOperation (700000).'
+        )
+        createPaymasterUserOperationMock.mockRejectedValue(approvalError)
+
+        const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", PAYMASTER_TOKEN_CONFIG)
+
+        await expect(pmAccount.sendTransaction({ to: ACCOUNT.address, value: 1, data: '0x' }))
+          .rejects.toBe(approvalError)
+
+        expect(sendUserOperationMock).not.toHaveBeenCalled()
+      })
+
+      test('should allow a fee exactly equal to the transaction max fee configuration', async () => {
+        const DUMMY_TOKEN_COST = 500_000n
+
+        createPaymasterUserOperationMock.mockResolvedValue({
+          userOperation: { ...DUMMY_SPONSORED_OP },
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
+        })
+
+        const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", {
+          ...PAYMASTER_TOKEN_CONFIG,
+          transactionMaxFee: 600_000n
         })
 
         const { hash, fee } = await pmAccount.sendTransaction({ to: ACCOUNT.address, value: 1, data: '0x' })
 
         expect(hash).toBe(DUMMY_USER_OP_HASH)
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledWith(
           expect.any(Object),
           expect.any(Object),
           SPONSORED_CONFIG.bundlerUrl,
-          { token: USDT_MAINNET_ADDRESS }
+          { token: USDT_MAINNET_ADDRESS },
+          { approveAmountPercentageMultiplier: 20 }
         )
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
@@ -1101,22 +1174,23 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
           expect.any(Object),
           expect.any(Object),
           SPONSORED_CONFIG.bundlerUrl,
-          { token: USDT_MAINNET_ADDRESS }
+          { token: USDT_MAINNET_ADDRESS },
+          { approveAmountPercentageMultiplier: 20 }
         )
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
 
       test('should throw if transfer fee equals the transfer max fee configuration', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
+        const DUMMY_TOKEN_COST = 500_000n
 
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
 
         const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", {
           ...PAYMASTER_TOKEN_CONFIG,
-          transferMaxFee: QUOTED_TOKEN_FEE
+          transferMaxFee: 600_000n
         })
 
         const TRANSFER = {
@@ -1133,16 +1207,16 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
       })
 
       test('should allow a transfer fee below the transfer max fee configuration', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
+        const DUMMY_TOKEN_COST = 500_000n
 
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
 
         const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", {
           ...PAYMASTER_TOKEN_CONFIG,
-          transferMaxFee: QUOTED_TOKEN_FEE + 1n
+          transferMaxFee: 600_001n
         })
 
         const TRANSFER = {
@@ -1154,7 +1228,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         const { hash, fee } = await pmAccount.transfer(TRANSFER)
 
         expect(hash).toBe(DUMMY_USER_OP_HASH)
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
   

@@ -102,6 +102,7 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
      * @param {EvmTransaction | EvmTransaction[]} tx - The transaction, or an array of multiple transactions to send in batch.
      * @param {Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>} [config] - If set, overrides the given configuration options.
      * @returns {Promise<Omit<TransactionResult, 'hash'>>} The transaction's quotes.
+     * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
      */
     quoteSendTransaction(tx: EvmTransaction | EvmTransaction[], config?: Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>): Promise<Omit<TransactionResult, "hash">>;
     /**
@@ -110,6 +111,7 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
      * @param {EvmTransferOptions} options - The transfer's options.
      * @param {Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>} [config] - If set, overrides the given configuration options.
      * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
+     * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
      */
     quoteTransfer(options: EvmTransferOptions, config?: Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>): Promise<Omit<TransferResult, "hash">>;
     /**
@@ -230,6 +232,7 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
      * @returns {Promise<SponsoredUserOperation>} The paymaster-populated user operation plus the token-quote data (when applicable).
      * @throws {Error} If the token paymaster reports AA50 (account does not hold the paymaster token).
      * @throws {ConfigurationError} If the configured `paymasterAddress` does not match the address returned by the paymaster RPC.
+     * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
      */
     protected _buildSponsoredUserOperation(txs: EvmTransaction[], config: Omit<Evm7702GaslessWalletConfig, "transferMaxFee" | "transactionMaxFee">, overrides?: BuildSponsoredUserOperationOverrides): Promise<SponsoredUserOperation>;
     /**
@@ -283,6 +286,7 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
      * @param {Omit<Evm7702GaslessWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>} config - The merged wallet configuration.
      * @param {BuildSponsoredUserOperationOverrides} [overrides] - Optional build overrides forwarded to `_buildSponsoredUserOperation` (e.g. an explicit EntryPoint nonce).
      * @returns {Promise<UserOperationGasCost>} The fee plus the built user operation and the token-quote data, cacheable between quote and send.
+     * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
      */
     protected _getUserOperationGasCost(txs: EvmTransaction[], config: Omit<Evm7702GaslessWalletConfig, "transferMaxFee" | "transactionMaxFee">, overrides?: BuildSponsoredUserOperationOverrides): Promise<UserOperationGasCost>;
 }
@@ -364,7 +368,7 @@ export type SponsoredUserOperation = {
 };
 export type UserOperationGasCost = {
     /**
-     * - The estimated fee with no tolerance buffer applied. For sponsored flows it's in wei; for token-paymaster flows it's in the paymaster token's base units.
+     * - The estimated fee. For sponsored flows it's in wei; for token-paymaster flows it's in the paymaster token's base units and, when the operation approves the paymaster, equals the approved amount.
      */
     fee: bigint;
     /**
@@ -434,7 +438,7 @@ export type Evm7702GaslessPaymasterTokenConfig = {
      */
     paymasterAddress: string;
     /**
-     * - The paymaster token configuration.
+     * - The paymaster token configuration. An operation that approves the paymaster approves exactly its fee in this token.
      */
     paymasterToken: {
         address: string;

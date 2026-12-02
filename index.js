@@ -52,3 +52,5 @@ export { default as WalletAccountReadOnlyEvm7702Gasless } from './src/wallet-acc
 export { default as WalletAccountEvm7702Gasless } from './src/wallet-account-evm-7702-gasless.js'
 
 export { ConfigurationError } from './src/errors.js'
+
+export { AbstractionKitError } from 'abstractionkit'
