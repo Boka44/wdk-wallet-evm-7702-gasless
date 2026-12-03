@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
 import { DisposalError, InvalidSignerError, NoSuchElementError } from '@tetherto/wdk-wallet'
 import { PrivateKeySignerEvm, SeedSignerEvm } from '@tetherto/wdk-wallet-evm/signers'
+import * as abstractionkit from 'abstractionkit'
 
 const actualEthers = await import('ethers')
 
@@ -12,7 +13,7 @@ jest.unstable_mockModule('ethers', () => ({
   BrowserProvider: jest.fn().mockImplementation(() => ({ getFeeData: getFeeDataMock }))
 }))
 
-const { default: WalletManagerEvm7702Gasless, WalletAccountEvm7702Gasless, ConfigurationError } = await import('../index.js')
+const { default: WalletManagerEvm7702Gasless, WalletAccountEvm7702Gasless, ConfigurationError, AbstractionKitError } = await import('../index.js')
 
 const SEED_PHRASE = 'cook voyage document eight skate token alien guide drink uncle term abuse'
 const OTHER_SEED_PHRASE = 'test test test test test test test test test test test junk'
@@ -409,6 +410,12 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         await expect(wallet.getAccount(0, { signerName: 'other' })).rejects.toThrow(DisposalError)
         await expect(wallet.getAccountByPath("0'/0/0", { signerName: 'other' })).rejects.toThrow(DisposalError)
       })
+    })
+  })
+
+  describe('exports', () => {
+    test('should export the AbstractionKitError class its methods throw', () => {
+      expect(AbstractionKitError).toBe(abstractionkit.AbstractionKitError)
     })
   })
 })

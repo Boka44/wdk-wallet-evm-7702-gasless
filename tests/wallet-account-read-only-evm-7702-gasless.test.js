@@ -457,22 +457,23 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
       })
 
       test('should return the fee in paymaster token base units for non-sponsored transactions', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
+        const DUMMY_TOKEN_COST = 500_000n
 
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
 
         const pmAccount = new WalletAccountReadOnlyEvm7702Gasless(ADDRESS, PAYMASTER_TOKEN_CONFIG)
         const { fee } = await pmAccount.quoteSendTransaction({ to: SPENDER, value: 1, data: '0x' })
 
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledWith(
           expect.any(Object),
           expect.any(Object),
           PAYMASTER_TOKEN_CONFIG.bundlerUrl,
-          { token: TOKEN_ADDRESS }
+          { token: TOKEN_ADDRESS },
+          { approveAmountPercentageMultiplier: 20 }
         )
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
@@ -655,11 +656,11 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
       })
 
       test('should return the fee in paymaster token base units for non-sponsored transfers', async () => {
-        const QUOTED_TOKEN_FEE = 500_000n
+        const DUMMY_TOKEN_COST = 500_000n
 
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
-          tokenQuote: { tokenCost: QUOTED_TOKEN_FEE }
+          tokenQuote: { tokenCost: DUMMY_TOKEN_COST }
         })
 
         const pmAccount = new WalletAccountReadOnlyEvm7702Gasless(ADDRESS, PAYMASTER_TOKEN_CONFIG)
@@ -669,12 +670,13 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
           amount: 100_000n
         })
 
-        expect(fee).toBe(QUOTED_TOKEN_FEE)
+        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledWith(
           expect.any(Object),
           expect.any(Object),
           PAYMASTER_TOKEN_CONFIG.bundlerUrl,
-          { token: TOKEN_ADDRESS }
+          { token: TOKEN_ADDRESS },
+          { approveAmountPercentageMultiplier: 20 }
         )
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
