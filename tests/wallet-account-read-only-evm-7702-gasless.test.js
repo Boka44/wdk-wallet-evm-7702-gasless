@@ -496,7 +496,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         const pmAccount = new WalletAccountReadOnlyEvm7702Gasless(ADDRESS, PAYMASTER_TOKEN_CONFIG)
         const { fee } = await pmAccount.quoteSendTransaction({ to: SPENDER, value: 1, data: '0x' })
 
-        expect(fee).toBe(500_000n)
+        expect(fee).toBe(600_000n)
         expect(getDelegatedAddressMock).toHaveBeenCalledWith(ADDRESS)
 
         const createOverrides = createUserOperationMock.mock.calls[0][3]
