@@ -1180,7 +1180,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
       })
 
-      test('should throw if transfer fee equals the transfer max fee configuration', async () => {
+      test('should allow a transfer fee equal to the transfer max fee configuration', async () => {
         const DUMMY_TOKEN_COST = 500_000n
 
         createPaymasterUserOperationMock.mockResolvedValue({
@@ -1199,14 +1199,14 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
           amount: 100n
         }
 
-        await expect(pmAccount.transfer(TRANSFER))
-          .rejects.toThrow('Exceeded maximum fee cost for transfer operation.')
+        const { hash, fee } = await pmAccount.transfer(TRANSFER)
 
+        expect(hash).toBe(DUMMY_USER_OP_HASH)
+        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
-        expect(sendUserOperationMock).not.toHaveBeenCalled()
       })
 
-      test('should allow a transfer fee below the transfer max fee configuration', async () => {
+      test('should throw if transfer fee exceeds the transfer max fee configuration by one unit', async () => {
         const DUMMY_TOKEN_COST = 500_000n
 
         createPaymasterUserOperationMock.mockResolvedValue({
@@ -1216,7 +1216,7 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
 
         const pmAccount = new WalletAccountEvm7702Gasless(SEED_PHRASE, "0'/0/0", {
           ...PAYMASTER_TOKEN_CONFIG,
-          transferMaxFee: 600_001n
+          transferMaxFee: 599_999n
         })
 
         const TRANSFER = {
@@ -1225,11 +1225,11 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
           amount: 100n
         }
 
-        const { hash, fee } = await pmAccount.transfer(TRANSFER)
+        await expect(pmAccount.transfer(TRANSFER))
+          .rejects.toThrow('Exceeded maximum fee cost for transfer operation.')
 
-        expect(hash).toBe(DUMMY_USER_OP_HASH)
-        expect(fee).toBe(600_000n)
         expect(createPaymasterUserOperationMock).toHaveBeenCalledTimes(1)
+        expect(sendUserOperationMock).not.toHaveBeenCalled()
       })
   
       test('should re-validate the merged config when a per-call override is provided', async () => {

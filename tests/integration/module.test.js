@@ -574,6 +574,23 @@ describe('@wdk/wallet-evm-7702-gasless', () => {
     expect(hash).toMatch(/^0x[0-9a-fA-F]{64}$/)
   }, TIMEOUT)
 
+  test('should allow a transfer fee exactly equal to transferMaxFee', async () => {
+    const TRANSACTION = {
+      token: testToken.target,
+      recipient: ACCOUNT1.address,
+      amount: 1n
+    }
+
+    const account0 = await wallet.getAccount(0)
+    const { fee } = await account0.quoteTransfer(TRANSACTION)
+
+    const { hash, fee: transferFee } = await account0.transfer(TRANSACTION, { transferMaxFee: fee })
+    const receipt = await waitForTx(hash, account0)
+
+    expect(transferFee).toBe(fee)
+    expect(receipt.status).toBe(1)
+  }, TIMEOUT)
+
   test('should use cached fee when sendTransaction is called with the same quoted params', async () => {
     const account0 = await wallet.getAccountByPath("0'/0/0")
     account0._quoteCache.clear()

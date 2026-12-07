@@ -448,7 +448,7 @@ export default class WalletAccountEvm7702Gasless extends WalletAccountReadOnlyEv
    * @param {EvmTransferOptions} options - The transfer's options.
    * @param {Partial<Evm7702GaslessPaymasterTokenConfig | Evm7702GaslessSponsorshipPolicyConfig>} [config] - If set, overrides the given configuration options.
    * @returns {Promise<TransferResult>} The transfer's result.
-   * @throws {Error} If the estimated fee meets or exceeds the configured `transferMaxFee`.
+   * @throws {Error} If the estimated fee exceeds the configured `transferMaxFee`.
    * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
    * @throws {Error} If `nonceKey` is a bigint outside the uint192 range (0 to 2^192 - 1).
    * @throws {DisposalError} If the account has been disposed.
@@ -468,7 +468,7 @@ export default class WalletAccountEvm7702Gasless extends WalletAccountReadOnlyEv
     const txs = [tx]
     const prepared = await this._prepareForSend(tx, txs, mergedConfig)
 
-    if (!isSponsored && transferMaxFee !== undefined && prepared.fee >= transferMaxFee) {
+    if (!isSponsored && transferMaxFee !== undefined && prepared.fee > transferMaxFee) {
       throw new Error('Exceeded maximum fee cost for transfer operation.')
     }
 
